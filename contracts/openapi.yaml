@@ -1,0 +1,278 @@
+openapi: 3.1.0
+info: { title: Demo Todo API, version: 1.0.0 }
+servers: [{ url: / }]
+security: [{ bearer: [] }]
+paths:
+  /health/live:
+    get: { operationId: live, security: [], responses: { "200": { $ref: "#/components/responses/Health" } } }
+  /health/ready:
+    get:
+      operationId: ready
+      security: []
+      responses: { "200": { $ref: "#/components/responses/Health" }, "503": { $ref: "#/components/responses/Problem" } }
+  /api/v1/session:
+    post:
+      operationId: signIn
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties: { email: { type: string, format: email }, password: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Signed in. Also sets the HttpOnly `session` cookie used by the web app.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expiresIn, user]
+                properties: { token: { type: string }, expiresIn: { type: integer }, user: { $ref: "#/components/schemas/User" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+    delete: { operationId: signOut, security: [], responses: { "204": { description: Signed out } } }
+  /api/v1/me:
+    get:
+      operationId: me
+      responses:
+        "200": { description: Signed-in user, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      description: Admin only.
+      responses:
+        "200": { description: Users, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/User" } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/v1/lists:
+    get:
+      operationId: listLists
+      responses:
+        "200": { description: Lists by name, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/List" } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createList
+      requestBody: { $ref: "#/components/requestBodies/ListName" }
+      responses:
+        "201": { $ref: "#/components/responses/List" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/lists/{listId}:
+    parameters: [{ $ref: "#/components/parameters/ListId" }]
+    get:
+      operationId: getList
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: renameList
+      parameters: [{ $ref: "#/components/parameters/IfMatch" }]
+      requestBody: { $ref: "#/components/requestBodies/ListName" }
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        "428": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteList
+      description: Also deletes the list's todos.
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/lists/{listId}/complete-all:
+    parameters: [{ $ref: "#/components/parameters/ListId" }]
+    post:
+      operationId: completeAll
+      responses:
+        "200": { $ref: "#/components/responses/Affected" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/lists/{listId}/clear-completed:
+    parameters: [{ $ref: "#/components/parameters/ListId" }]
+    post:
+      operationId: clearCompleted
+      responses:
+        "200": { $ref: "#/components/responses/Affected" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/todos:
+    get:
+      operationId: listTodos
+      parameters:
+        - { name: listId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/TodoStatus" } }
+        - { name: priority, in: query, schema: { $ref: "#/components/schemas/Priority" } }
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: dueBefore, in: query, schema: { type: string, format: date } }
+        - { name: deleted, in: query, schema: { type: boolean, default: false } }
+        - { name: sort, in: query, schema: { type: string, enum: [POSITION, DUE_DATE, PRIORITY, CREATED_AT], default: POSITION } }
+        - { name: direction, in: query, schema: { type: string, enum: [ASC, DESC], default: ASC } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor, totalCount]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Todo" } }
+                  nextCursor: { type: [string, "null"] }
+                  totalCount: { type: integer }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createTodo
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 100 }, description: Same key and body returns the first response; same key with another body is 422. }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateTodo" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/Todo" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/todos/{todoId}:
+    parameters: [{ $ref: "#/components/parameters/TodoId" }]
+    get:
+      operationId: getTodo
+      responses:
+        "200": { $ref: "#/components/responses/Todo" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateTodo
+      parameters: [{ $ref: "#/components/parameters/IfMatch" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpdateTodo" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Todo" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "412": { $ref: "#/components/responses/Problem" }
+        "428": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteTodo
+      description: Soft delete. Deleting twice also answers 204.
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/todos/{todoId}/complete:
+    parameters: [{ $ref: "#/components/parameters/TodoId" }]
+    post:
+      operationId: completeTodo
+      responses: { "200": { $ref: "#/components/responses/Todo" }, "401": { $ref: "#/components/responses/Problem" }, "404": { $ref: "#/components/responses/Problem" } }
+  /api/v1/todos/{todoId}/reopen:
+    parameters: [{ $ref: "#/components/parameters/TodoId" }]
+    post:
+      operationId: reopenTodo
+      responses: { "200": { $ref: "#/components/responses/Todo" }, "401": { $ref: "#/components/responses/Problem" }, "404": { $ref: "#/components/responses/Problem" } }
+  /api/v1/todos/{todoId}/restore:
+    parameters: [{ $ref: "#/components/parameters/TodoId" }]
+    post:
+      operationId: restoreTodo
+      responses: { "200": { $ref: "#/components/responses/Todo" }, "401": { $ref: "#/components/responses/Problem" }, "404": { $ref: "#/components/responses/Problem" } }
+components:
+  securitySchemes: { bearer: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    ListId: { name: listId, in: path, required: true, schema: { type: string } }
+    TodoId: { name: todoId, in: path, required: true, schema: { type: string } }
+    IfMatch: { name: If-Match, in: header, required: false, schema: { type: string }, description: 'Version as an ETag, e.g. "3". Missing is 428, stale is 412.' }
+  requestBodies:
+    ListName:
+      required: true
+      content: { application/json: { schema: { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } } } }
+  responses:
+    Health: { description: Status, content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: ok } } } } } }
+    List: { description: List, headers: { ETag: { schema: { type: string } } }, content: { application/json: { schema: { $ref: "#/components/schemas/List" } } } }
+    Todo: { description: Todo, headers: { ETag: { schema: { type: string } } }, content: { application/json: { schema: { $ref: "#/components/schemas/Todo" } } } }
+    Affected: { description: Todos changed, content: { application/json: { schema: { type: object, required: [affected], properties: { affected: { type: integer } } } } } }
+    Problem: { description: RFC 9457 problem, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+  schemas:
+    TodoStatus: { type: string, enum: [OPEN, COMPLETED] }
+    Priority: { type: string, enum: [LOW, NORMAL, HIGH] }
+    User:
+      type: object
+      required: [id, email, name, role]
+      properties: { id: { type: string }, email: { type: string }, name: { type: string }, role: { type: string, enum: [user, admin] } }
+    List:
+      type: object
+      required: [id, name, version, openCount, createdAt, updatedAt]
+      properties: { id: { type: string }, name: { type: string }, version: { type: integer }, openCount: { type: integer }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time } }
+    Subtask:
+      type: object
+      required: [id, title, done]
+      properties: { id: { type: string }, title: { type: string }, done: { type: boolean } }
+    SubtaskInput:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties: { id: { type: string }, title: { type: string, minLength: 1, maxLength: 200 }, done: { type: boolean, default: false } }
+    Tags: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 30 } }
+    Todo:
+      type: object
+      required: [id, listId, title, notes, status, priority, dueDate, tags, subtasks, position, version, createdAt, updatedAt, completedAt, deletedAt]
+      properties:
+        id: { type: string }
+        listId: { type: string }
+        title: { type: string }
+        notes: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/TodoStatus" }
+        priority: { $ref: "#/components/schemas/Priority" }
+        dueDate: { type: [string, "null"], format: date }
+        tags: { type: array, items: { type: string } }
+        subtasks: { type: array, items: { $ref: "#/components/schemas/Subtask" } }
+        position: { type: integer }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+        deletedAt: { type: [string, "null"], format: date-time }
+    CreateTodo:
+      type: object
+      additionalProperties: false
+      required: [listId, title]
+      properties:
+        listId: { type: string }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        notes: { type: [string, "null"], maxLength: 5000 }
+        priority: { $ref: "#/components/schemas/Priority" }
+        dueDate: { type: [string, "null"], format: date }
+        tags: { $ref: "#/components/schemas/Tags" }
+        subtasks: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/SubtaskInput" } }
+    UpdateTodo:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        listId: { type: string }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        notes: { type: [string, "null"], maxLength: 5000 }
+        priority: { $ref: "#/components/schemas/Priority" }
+        dueDate: { type: [string, "null"], format: date }
+        tags: { $ref: "#/components/schemas/Tags" }
+        subtasks: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/SubtaskInput" } }
+        position: { type: integer, minimum: 0 }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string, enum: [VALIDATION, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, VERSION_REQUIRED, IDEMPOTENCY_MISMATCH, UNAVAILABLE, INTERNAL] }
+        errors: { type: array, items: { type: object, required: [field, message], properties: { field: { type: string }, message: { type: string } } } }

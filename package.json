@@ -1,0 +1,28 @@
+{
+  "name": "demo-todo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "yarn@4.10.3",
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "start": "node server/src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'test/**/*.test.ts'"
+  },
+  "dependencies": {
+    "fastify": "^5.12.10",
+    "graphql": "^17.2.0",
+    "graphql-yoga": "^6.2.1",
+    "mongodb": "~7.10.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "typescript": "~6.0.3"
+  }
+}

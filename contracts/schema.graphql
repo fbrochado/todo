@@ -1,0 +1,74 @@
+"""Calendar date, YYYY-MM-DD."""
+scalar Date
+"""UTC timestamp, ISO 8601."""
+scalar DateTime
+
+enum TodoStatus { OPEN COMPLETED }
+enum Priority { LOW NORMAL HIGH }
+enum TodoSort { POSITION DUE_DATE PRIORITY CREATED_AT }
+enum SortDirection { ASC DESC }
+enum ErrorCode { VALIDATION NOT_FOUND CONFLICT FORBIDDEN }
+
+type User { id: ID! email: String! name: String! role: String! }
+type List { id: ID! name: String! version: Int! openCount: Int! createdAt: DateTime! updatedAt: DateTime! }
+type Subtask { id: ID! title: String! done: Boolean! }
+type Todo {
+  id: ID!
+  listId: ID!
+  title: String!
+  notes: String
+  status: TodoStatus!
+  priority: Priority!
+  dueDate: Date
+  tags: [String!]!
+  subtasks: [Subtask!]!
+  position: Int!
+  version: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  completedAt: DateTime
+  deletedAt: DateTime
+}
+type PageInfo { hasNextPage: Boolean! endCursor: String }
+type TodoEdge { cursor: String! node: Todo! }
+type TodoConnection { edges: [TodoEdge!]! pageInfo: PageInfo! totalCount: Int! }
+
+"""Business error returned as data. System failures use the top-level errors list."""
+type UserError { code: ErrorCode! message: String! field: String }
+type ListPayload { list: List errors: [UserError!]! }
+"""On CONFLICT, todo holds the current stored version."""
+type TodoPayload { todo: Todo errors: [UserError!]! }
+type DeletePayload { id: ID errors: [UserError!]! }
+type BulkPayload { affected: Int! errors: [UserError!]! }
+
+input TodoFilter { listId: ID status: TodoStatus priority: Priority tag: String search: String dueBefore: Date deleted: Boolean = false }
+input SubtaskInput { id: ID title: String! done: Boolean = false }
+input CreateTodoInput { listId: ID! title: String! notes: String priority: Priority = NORMAL dueDate: Date tags: [String!] = [] subtasks: [SubtaskInput!] = [] }
+"""Only the fields sent change; null clears notes or dueDate."""
+input UpdateTodoInput { title: String notes: String priority: Priority dueDate: Date tags: [String!] subtasks: [SubtaskInput!] listId: ID position: Int }
+
+type Query {
+  health: String!
+  me: User!
+  lists: [List!]!
+  list(id: ID!): List
+  todo(id: ID!): Todo
+  todos(filter: TodoFilter, sort: TodoSort = POSITION, direction: SortDirection = ASC, first: Int = 20, after: String): TodoConnection!
+  "Admin only."
+  users: [User!]!
+}
+type Mutation {
+  createList(name: String!): ListPayload!
+  renameList(id: ID!, name: String!, expectedVersion: Int!): ListPayload!
+  "Also deletes the list's todos."
+  deleteList(id: ID!): DeletePayload!
+  createTodo(input: CreateTodoInput!, idempotencyKey: String): TodoPayload!
+  updateTodo(id: ID!, input: UpdateTodoInput!, expectedVersion: Int!): TodoPayload!
+  completeTodo(id: ID!): TodoPayload!
+  reopenTodo(id: ID!): TodoPayload!
+  "Soft delete. Deleting twice succeeds."
+  deleteTodo(id: ID!): DeletePayload!
+  restoreTodo(id: ID!): TodoPayload!
+  completeAll(listId: ID!): BulkPayload!
+  clearCompleted(listId: ID!): BulkPayload!
+}
