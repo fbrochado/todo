@@ -112,7 +112,7 @@ export function startFakeServer(options: { signedIn?: boolean } = {}) {
       return { id, errors: [] };
     },
     createTodo: ({ input, idempotencyKey }: Args) => {
-      if (badTitle(input.title)) return fail("VALIDATION", "Title is required", "title");
+      if (badTitle(input.title)) return fail("VALIDATION", "title is required", "title");
       const known = keys.get(idempotencyKey);
       if (known) return known;
       const payload = { todo: { ...addTodo({ listId: input.listId, title: input.title.trim() }) }, errors: [] };
@@ -122,7 +122,7 @@ export function startFakeServer(options: { signedIn?: boolean } = {}) {
     updateTodo: ({ id, input, expectedVersion }: { id: string; input: UpdateTodoInput; expectedVersion: number }) => {
       const todo = live(id);
       if (!todo) return fail("NOT_FOUND", "Todo not found");
-      if (badTitle(input.title)) return fail("VALIDATION", "Title is required", "title");
+      if (badTitle(input.title)) return fail("VALIDATION", "title is required", "title");
       if (input.subtasks?.some((subtask) => badTitle(subtask.title))) return fail("VALIDATION", "Subtask title is required", "subtasks");
       if (todo.version !== expectedVersion) return { todo: { ...todo }, ...fail("CONFLICT", "Stale version") };
       const subtasks = input.subtasks?.map((subtask): Subtask => ({ ...subtask, id: subtask.id ?? `sub-${nextId++}`, title: subtask.title.trim() }));

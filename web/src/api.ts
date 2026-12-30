@@ -34,13 +34,28 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   }
 }
 
+/** The server starts messages with the field name in lower case ("title is required"). */
+function asSentence(_key: string, value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("code" in value) || !("message" in value)) return value;
+  const message = String(value.message);
+  return { ...value, message: message.charAt(0).toUpperCase() + message.slice(1) };
+}
+
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text, asSentence);
+  } catch {
+    return null;
+  }
+}
+
 async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const response = await send("/graphql", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ query, variables }),
   });
-  const body = (await response.json().catch(() => null)) as {
+  const body = parse(await response.text().catch(() => "")) as {
     data?: T | null;
     errors?: { message: string; extensions?: { code?: string } }[];
   } | null;
