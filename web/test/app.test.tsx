@@ -188,6 +188,18 @@ test("saves only the changed details and clears with null", async () => {
   expect(server.requests.find((request) => request.operation === "UpdateTodo")?.variables.input).toEqual({ dueDate: null, tags: ["food", "shop"] });
 });
 
+test("saving the notes leaves a tag with a comma alone", async () => {
+  const { server, user } = await open("/?list=list-home", (fake) => {
+    fake.todo("todo-milk").tags = ["Paris, France"];
+  });
+  await user.click(row("todo-milk").getByTestId("todo-details"));
+  await user.type(byId("todo-notes"), "Pack");
+  await user.click(byId("todo-save"));
+  await status('"Buy milk" saved.');
+  expect(server.requests.find((request) => request.operation === "UpdateTodo")?.variables.input).toEqual({ notes: "Pack" });
+  expect(server.todo("todo-milk").tags).toEqual(["Paris, France"]);
+});
+
 test("the page's own subtask change doesn't conflict with an open draft", async () => {
   const { server, user } = await open("/?list=list-work");
   await user.click(byId("todo-details"));
