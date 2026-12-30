@@ -103,6 +103,22 @@ describe("web app files", () => {
   });
 });
 
+describe("web app files with TEST_MODE off", () => {
+  it("serves the page without the test mode mark", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "demo-todo-web-"));
+    const page = '<html lang="en">app</html>';
+    writeFileSync(join(folder, "index.html"), page);
+    const server = new Server();
+    try {
+      await server.start(false, folder);
+      for (const path of ["/", "/trash"]) assert.equal((await server.send("GET", path)).body, page, path);
+    } finally {
+      await server.stop();
+      rmSync(folder, { recursive: true });
+    }
+  });
+});
+
 describe("without a database", () => {
   it("is live but not ready, and answers 503", async () => {
     const server = new Server();

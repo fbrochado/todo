@@ -62,7 +62,7 @@ Password for all three: `demo-password` (demo data only).
 
 ## Test routes (only when `TEST_MODE=true`, otherwise 404 like any unknown path)
 - `POST /__test__/reset` `{ "seed": "empty|default|large", "userId"?: "user-ana" }`: with `userId`, resets only that
-  user's data. Always turns off that scope's bugs. Answers 204.
+  user's data and leaves the active bugs on, because they are global; without it, also turns all bugs off. Answers 204.
 - `POST /__test__/users` `{ "email", "name", "role"?, "seed"?: "default" }`: a fresh user (password `demo-password`)
   with its own copy of Ana's data under new ids, for parallel tests. Answers 201 `{ user, token, ids }`, where `ids` maps
   the seed ids above to the new ones.
@@ -83,8 +83,9 @@ Password for all three: `demo-password` (demo data only).
 ## Web app
 Pages: `/login`, `/` (lists beside the todos of the selected one), `/trash`. Uses GraphQL. All controls have labels and
 work by keyboard; status messages use a live region (`role="status"`), errors `role="alert"`; no animations when
-`TEST_MODE=true`. Title edits happen inline (Enter saves, Escape cancels). A version conflict shows an alert with a
-"Reload" button and keeps the user's text.
+`TEST_MODE=true`: the server then adds `data-test-mode="true"` to the page's `<html>`, and never otherwise. Title edits
+happen inline (Enter saves, Escape cancels). A version conflict shows an alert with a "Reload" button and keeps the
+user's text.
 
 `data-testid`: `login-form`, `login-email`, `login-password`, `login-submit`, `login-error`, `user-menu`, `sign-out`,
 `list-nav`, `list-item`, `list-create-name`, `list-create-submit`, `list-rename`, `list-delete`, `todo-create-title`,
