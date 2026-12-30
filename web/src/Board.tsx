@@ -157,6 +157,7 @@ function CreateList({ onCreated }: { onCreated: (list: TodoListInfo) => Promise<
   async function onSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (busy.current) return;
+    if (!name.trim()) return setError("Enter a name.");
     busy.current = true;
     setError(null);
     try {

@@ -145,6 +145,7 @@ export function TodoItem({ todo, onSaved, onSettled }: Props): ReactNode {
     event.preventDefault();
     if (!title || saving.current) return;
     if (title.text.trim() === latest.current.title) return closeTitle();
+    if (!title.text.trim()) return setProblem({ scope: "title", conflict: false, message: "Enter a title." });
     saving.current = true;
     const { text } = title;
     const saved = await write("title", () => updateTodo(todo.id, { title: text }, titleRef.current?.version ?? latest.current.version));
@@ -187,6 +188,7 @@ export function TodoItem({ todo, onSaved, onSettled }: Props): ReactNode {
   async function onAddSubtask(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (saving.current) return;
+    if (!subtaskTitle.trim()) return setProblem({ scope: "subtask", conflict: false, message: "Enter a title." });
     saving.current = true;
     const text = subtaskTitle;
     const added = await changeSubtasks((subtasks) => [...subtasks, { title: text, done: false }], `Subtask "${text.trim()}" added.`);

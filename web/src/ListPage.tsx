@@ -101,11 +101,11 @@ export function ListPage({ list, view, refreshLists, onRenamed, onDeleted }: Pro
           </select>
           <button
             type="button"
-            aria-label={`Sort direction: ${view.direction === "ASC" ? "ascending" : "descending"}`}
             onClick={() => change({ direction: view.direction === "ASC" ? "DESC" : "ASC" })}
             data-testid="sort-direction"
           >
-            {view.direction === "ASC" ? "↑ Asc" : "↓ Desc"}
+            <span className="sr-only">Sort direction: </span>
+            {view.direction === "ASC" ? "Ascending" : "Descending"}
           </button>
         </div>
       </div>
@@ -170,9 +170,10 @@ function CreateTodo({ listId, input, onCreated }: CreateProps): ReactNode {
   async function onSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (busy.current) return;
+    input.current?.focus();
+    if (!title.trim()) return setError("Enter a title.");
     busy.current = true;
     setError(null);
-    input.current?.focus();
     if (attempt.current?.title !== title) attempt.current = { title, key: newKey() };
     try {
       const { todo, errors } = await createTodo(listId, title, attempt.current.key);

@@ -40,6 +40,7 @@ export function ListHeader({ list, refreshLists, onRenamed, onDeleted }: Props):
     event.preventDefault();
     if (!draft || busy.current) return;
     if (draft.name.trim() === list.name) return close();
+    if (!draft.name.trim()) return setError({ conflict: false, message: "Enter a name." });
     busy.current = true;
     setError(null);
     try {

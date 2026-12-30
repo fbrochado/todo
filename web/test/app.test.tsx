@@ -78,11 +78,18 @@ test("adding a todo clears the field, keeps the focus there and updates the coun
   expect((byId("todo-create-title") as HTMLInputElement).value).toBe("");
 });
 
-test("a rejected title shows the server's message and keeps the focus", async () => {
-  const { user } = await open();
+test("a rejected title shows why and keeps the focus and the text", async () => {
+  const { server, user } = await open();
   await user.click(byId("todo-create-submit"));
-  expect((await screen.findByRole("alert")).textContent).toBe("Title is required");
+  expect((await screen.findByRole("alert")).textContent).toBe("Enter a title.");
   expect(document.activeElement).toBe(byId("todo-create-title"));
+  expect(server.requests.some((request) => request.operation === "CreateTodo")).toBe(false);
+
+  await user.click(byId("todo-create-title"));
+  await user.paste("x".repeat(201));
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Title is too long"));
+  expect((byId("todo-create-title") as HTMLInputElement).value).toHaveLength(201);
 });
 
 test("retrying after a lost answer doesn't create the todo twice", async () => {
