@@ -265,7 +265,7 @@ components:
         dueDate: { type: [string, "null"], format: date }
         tags: { $ref: "#/components/schemas/Tags" }
         subtasks: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/SubtaskInput" } }
-        position: { type: integer, minimum: 0 }
+        position: { type: integer, minimum: 0, maximum: 2147483647 }
     Problem:
       type: object
       required: [type, title, status, code]
