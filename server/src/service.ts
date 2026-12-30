@@ -64,6 +64,30 @@ export function createService(database: Database, tokens: Tokens, now: () => Dat
     return Math.min((last?.position ?? 0) + 1, maxPosition);
   }
 
+  async function listExists(ownerId: string, listId: string): Promise<boolean> {
+    return (await lists.findOne({ _id: listId, ownerId }, { projection: { _id: 1 } })) !== null;
+  }
+
+  /**
+   * Takes a todo out of a list that was deleted during the move. False when it is no longer in that list: it was
+   * deleted with the list or moved on, so the move counts as done.
+   */
+  async function undoMove(before: TodoDoc, moved: TodoDoc): Promise<boolean> {
+    const { _id, ownerId, listId, position, version: _version, updatedAt: _updatedAt, ...content } = before;
+    const lost = { _id, ownerId, listId: moved.listId };
+    // The version still goes up: someone may have read the moved todo.
+    const putBack = async (filter: Filter<TodoDoc>, fields: Partial<TodoDoc>): Promise<boolean> =>
+      (await todos.updateOne(filter, { $set: { ...fields, updatedAt: now() }, $inc: { version: 1 } })).matchedCount > 0;
+    const isNext = moved.version === before.version + 1;
+    const undone =
+      (isNext && (await putBack({ ...lost, version: moved.version }, { ...content, listId, position }))) ||
+      // Edited since: keep that edit and change only the place.
+      (await putBack(lost, { listId, position }));
+    // The old list may be gone by now too; its todos go with it.
+    if (undone && !(await listExists(ownerId, listId))) await todos.deleteOne({ _id, ownerId, listId });
+    return undone;
+  }
+
   /** The todo after a change that matched nothing: fine when it is already as asked. */
   async function unchanged(caller: Caller, id: string, asked: (todo: TodoDoc) => boolean): Promise<Todo> {
     const todo = await todos.findOne({ _id: id, ownerId: caller.user.id });
@@ -127,7 +151,7 @@ export function createService(database: Database, tokens: Tokens, now: () => Dat
       const ofList = { ownerId: caller.user.id, listId: id };
       await todos.deleteMany(ofList);
       await lists.deleteOne({ _id: id, ownerId: caller.user.id });
-      // Todos created while the list was being deleted.
+      // Todos created in or moved to it while the list was being deleted.
       await todos.deleteMany(ofList);
     },
 
@@ -231,9 +255,9 @@ export function createService(database: Database, tokens: Tokens, now: () => Dat
       if (entry?.stored) return toTodo(todo, caller);
 
       await todos.insertOne(todo).catch(ignoreDuplicate);
-      if (!(await lists.findOne({ _id: todo.listId, ownerId }, { projection: { _id: 1 } }))) {
+      if (!(await listExists(ownerId, todo.listId))) {
         // The list was deleted meanwhile.
-        await todos.deleteOne({ _id: todo._id });
+        await todos.deleteOne({ _id: todo._id, listId: todo.listId });
         if (keyId) await idempotencyKeys.deleteOne({ _id: keyId });
         throw notFound("List");
       }
@@ -257,7 +281,11 @@ export function createService(database: Database, tokens: Tokens, now: () => Dat
         { $set: { ...fields, ...(subtasks && { subtasks: toSubtasks(subtasks) }), updatedAt: now() }, $inc: { version: 1 } },
         { returnDocument: "after" },
       );
-      if (todo) return toTodo(todo, caller);
+      if (todo) {
+        const moved = todo.listId !== current.listId;
+        if (moved && !(await listExists(ownerId, todo.listId)) && (await undoMove(current, todo))) throw notFound("List");
+        return toTodo(todo, caller);
+      }
       throw conflict({ todo: await unchanged(caller, id, ({ deletedAt }) => !deletedAt) });
     },
 
